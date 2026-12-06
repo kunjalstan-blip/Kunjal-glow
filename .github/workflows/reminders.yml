@@ -1,0 +1,27 @@
+name: Skin reminders
+
+on:
+  schedule:
+    - cron: "35 20 * * *"   # about 06:45 Brisbane (GitHub runs can be a few minutes late)
+    - cron: "20 11 * * *"   # about 21:30 Brisbane
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Which reminder to send now"
+        type: choice
+        options: [am, pm]
+        default: pm
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save web-push@3
+      - run: node scripts/send-reminders.mjs
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          KIND: ${{ github.event.inputs.kind || (github.event.schedule == '35 20 * * *' && 'am' || 'pm') }}

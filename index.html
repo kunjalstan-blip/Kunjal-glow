@@ -898,6 +898,8 @@ function renderMe(){
   let h = hd("Settings", state.name);
   h += '<div class="sech">Profile</div><div class="list"><label class="row">Name<input id="fName" value="'+esc(state.name)+'" autocomplete="off"></label><label class="row">Plan start<input id="fStart" type="date" value="'+state.start+'"></label></div>';
   h += '<div class="sech">Reminders</div><div class="list"><label class="row">Morning<input id="fAm" type="time" value="'+state.amTime+'"></label><label class="row">Night<input id="fPm" type="time" value="'+state.pmTime+'"></label><button class="row linkrow" data-act="ics"><span>Add reminders to Calendar</span>'+I.bell+'</button></div>';
+  h += '<div class="sech">Notifications</div><div class="list"><button class="row linkrow" data-act="push"><span>'+(pushSub ? "Notifications are on" : "Turn on notifications")+'</span>'+I.bell+'</button>'+(pushSub ? '<button class="row linkrow" data-act="pushcopy">Copy setup code</button><button class="row linkrow" data-act="pushtest">Send a test notification</button>' : '')+'</div>'+
+    '<p class="foot" id="pushStatus">'+esc(pushMsg)+'</p>';
   h += '<p class="foot">Adds daily alarms plus a monthly photo reminder to your iPhone Calendar, so they ring even when the app is closed. Tap, then <b>Add All</b>.</p>';
   h += '<div class="sech">Screen</div><div class="list"><button class="row" data-act="awake" aria-pressed="'+(state.awake!==false)+'"><span>Keep screen on while the app is open</span><i class="sw'+(state.awake!==false?" on":"")+'"></i></button></div><p class="foot">Stops your iPhone locking mid-routine. It goes back to normal as soon as you leave the app.<br><b>Status:</b> <span id="awakeStatus">'+esc(awakeStatus)+'</span></p>';
   h += '<div class="sech">Irritated skin</div><div class="list"><button class="row linkrow" data-act="calmstart">Start 5 calm-down days</button></div><p class="foot">Strips the routine back to gentle basics for 5 days whenever your skin flares up, stings or breaks out.</p>';
@@ -965,6 +967,9 @@ document.addEventListener("click", e => {
   else if(a === "awake"){ state.awake = state.awake === false; save(); if(state.awake) keepAwake(); else letSleep(); render(); }
   else if(a === "calmend"){ const c = calmRange(); state.calm = {from: c.from, to: addDays(todayStr(), -1)}; save(); toast("Back to your full routine"); render(); }
   else if(a === "calmstart"){ state.calm = {from: todayStr(), to: addDays(todayStr(), 4)}; save(); toast("Calm-down days started"); tab = "today"; render(); }
+  else if(a === "push") pushOn();
+  else if(a === "pushcopy") pushCopy();
+  else if(a === "pushtest") pushTest();
   else if(a === "fourth"){ state.fourth = !state.fourth; save(); render(); }
   else if(a === "mon"){ let [y,m] = calMonth; m += +el.dataset.n; if(m<0){m=11;y--;} if(m>11){m=0;y++;} calMonth = [y,m]; render(); }
   else if(a === "goto"){ setSel(el.dataset.d); tab = "today"; render(); scrollTo(0,0); }
@@ -1007,6 +1012,33 @@ document.addEventListener("change", async e => {
 document.addEventListener("keydown", e => { if(e.key === "Escape"){ if(focus) closeFocus(); else if(sheetOpen) closeSheet(); } });
 let lastToday = todayStr();
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ tickSolo(); tickWait(); const t = todayStr(); if(sel === lastToday) setSel(t); lastToday = t; if(!focus) render(); } });
+// ---------- push notifications (sent by a free GitHub Actions schedule)
+const VAPID_PUBLIC = "BMub49t1ynG7UHGeQl9Kghkxw39R1RQVBv07lm8IADpNKm5p7FHyKw0BqIxJw-j2zK7qS_Iu-tJmIihLIIqYZiw";
+let pushSub = null, pushMsg = "Sends your morning and night reminders to this iPhone, even when the app is closed. Open the app from its Home Screen icon first.";
+function b64u(s){ const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); }
+function setPushMsg(m){ pushMsg = m; const el = document.getElementById("pushStatus"); if(el) el.textContent = m; }
+async function pushInit(){ try{ if(!("serviceWorker" in navigator) || !("PushManager" in window)) return; const reg = await navigator.serviceWorker.ready; pushSub = await reg.pushManager.getSubscription(); if(pushSub) pushMsg = "On. Reminders arrive around "+state.amTime+" and "+state.pmTime+". If you haven't yet, tap Copy setup code and paste it to Claude."; if(tab === "me") render(); }catch(e){} }
+async function pushOn(){
+  const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if(!standalone){ setPushMsg("iPhone only allows notifications from the Home Screen app. Open My Skin from its Home Screen icon, then tap this again."); return; }
+  if(!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)){ setPushMsg("This iPhone version doesn't support web notifications."); return; }
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== "granted"){ setPushMsg("Notifications are blocked. Turn them on in iPhone Settings > Notifications > My Skin, then try again."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    pushSub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC)});
+    pushMsg = "On. Now tap Copy setup code and paste it to Claude, so the reminders can be sent to this phone.";
+    render();
+  }catch(e){ setPushMsg("Couldn't turn on notifications: "+(e && e.message || e)); }
+}
+async function pushCopy(){
+  const code = JSON.stringify(pushSub);
+  try{ await navigator.clipboard.writeText(code); toast("Setup code copied"); setPushMsg("Copied. Paste it to Claude in the chat."); }
+  catch(e){ prompt("Copy this setup code and paste it to Claude:", code); }
+}
+async function pushTest(){ try{ const reg = await navigator.serviceWorker.ready; await reg.showNotification("My Skin", {body: "Test notification. This is how your reminders will look.", icon: "icon-192.png", tag: "test"}); }catch(e){ setPushMsg("Test failed: "+(e && e.message || e)); } }
+pushInit();
+
 // ---------- keep the screen on while the app is open
 const NOSLEEP = "data:video/mp4;base64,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";
 let awakeLock = null, awakeVid = null, awakeStatus = "Not started yet. Tap anywhere.";
