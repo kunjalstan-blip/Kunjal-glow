@@ -350,8 +350,8 @@ function eyeOn(s){ return weekOf(s) >= 13 && retinalOn(s); }
 function maskOn(s){ return false; }
 function patchesOn(s){ return dow(s) === 4 && !retinalOn(s) && !bhaOn(s); }
 const rotName = (st, s) => st.rot ? st.rot[Math.min(st.rot.length, Math.max(1, weekOf(s))) - 1] : null;
-function mudOn(s){ const d = dow(s); return (d === 4 || d === 0) && !retinalOn(s) && !dayRec(s).flare; }
-const SCHED = {azelaic: azelaicOn, bha: bhaOn, retinal: retinalOn, eye: eyeOn, mud: mudOn, notmud: s => !mudOn(s), mask: maskOn, notmask: s => !maskOn(s), patches: patchesOn, azn: s => inPause(s) && diff("2026-12-06", s) % 2 === 0, elbows: s => diff("2026-12-02", s) >= 0 ? diff("2026-12-02", s) % 3 === 0 : diff(state.start, s) % 2 === 1};
+function mudOn(s){ if(inPause(s)) return s <= "2026-12-20" || dow(s) === 4 || dow(s) === 0; const d = dow(s); return (d === 4 || d === 0) && !retinalOn(s) && !dayRec(s).flare; }
+const SCHED = {azelaic: azelaicOn, bha: bhaOn, retinal: retinalOn, eye: eyeOn, mud: mudOn, notmud: s => !mudOn(s), mask: maskOn, notmask: s => !maskOn(s), patches: patchesOn, azn: s => inPause(s) && (s <= "2026-12-20" || diff("2026-12-06", s) % 2 === 0), elbows: s => diff("2026-12-02", s) >= 0 ? diff("2026-12-02", s) % 3 === 0 : diff(state.start, s) % 2 === 1};
 function nightType(s){
   if(inPause(s)) return "Clear-skin night";
   if(calmOn(s)) return "Calm-down night";
@@ -411,6 +411,7 @@ function thenInfo(r, st, list, s){
 }
 function ctxNotes(st, s){
   const rec = dayRec(s), n = [];
+  if(inPause(s) && st.id === "mud" && s <= "2026-12-20") n.push("Every night until 20 Dec while the beard area settles: beard area and T-zone only, 30 seconds. Cheeks feel tight or flaky? Skip a night.");
   if(inPause(s) && st.id === "essence_pm") n.push("Back on trial. Use it for 10 days. If new bumps appear in your beard area, stop it and tell me.");
   if(inPause(s) && st.id === "shave") n.push("Clear-skin phase: shave as little as you can. Disinfect the foil with rubbing alcohol every time, light pressure, one pass per area.");
   if(s >= PAUSE.trip[0] && s <= PAUSE.trip[1] && st.id === "spf") n.push("Kunming and Dali are high up (about 1,900–2,000 m), so the UV is much stronger. Reapply every 2 hours outdoors and wear a hat.");
@@ -434,7 +435,7 @@ function steps(r, s){
   const w = Math.max(1, weekOf(s)), rec = dayRec(s);
   return DATA.steps[r].filter(st => {
     if(inPause(s)){
-      const keep = ["shave","cleanse_am","spf","cleanse_pm","azelaic_pm","lip","elbows","heels"];
+      const keep = ["shave","cleanse_am","spf","cleanse_pm","mud","azelaic_pm","lip","elbows","heels"];
       if(st.id === "essence_pm" && s >= PAUSE.essenceBack) return true;
       if(!keep.includes(st.id)) return false;
       if(st.sched && !SCHED[st.sched](s)) return false;
@@ -555,7 +556,7 @@ function renderToday(){
     '<div style="min-width:0"><div class="lbl">'+(sel===t?"Today":sel>t?"Preview":nice(sel))+'</div><h2>'+(done?"All done":title)+'</h2><span class="tag">'+(r==="am"?I.sun("#fff",14):I.moon("#fff",14))+esc(tag)+'</span></div></div>'+
     '<button class="cta" data-act="focus" data-r="'+r+'">'+(done?"Review the steps":I.play+(sel>t?"Preview":d>0?"Continue":"Start")+" step by step")+'</button></div>';
   if(inPause(sel)){
-    h += '<div class="note ctx">'+I.info+'<span><b>Clear-skin phase until '+nice(PAUSE.to)+'.</b> Stripped right back so your face is clear for China. Mornings: cleanse and sunscreen. Nights: double cleanse, Azclear every second night, lip balm. '+(sel < PAUSE.essenceBack ? 'Kanebo essence comes back on trial from '+nice(PAUSE.essenceBack)+'.' : 'Kanebo essence is back on trial: skip it if new bumps appear.')+' Everything else resumes one at a time after the trip.</span></div>';
+    h += '<div class="note ctx">'+I.info+'<span><b>Clear-skin phase until '+nice(PAUSE.to)+'.</b> Stripped right back so your face is clear for China. Mornings: cleanse and sunscreen. Nights: Round Lab, then the mud wash on your beard area and T-zone, then Azclear'+(sel <= "2026-12-20" ? ' (both every night until 20 Dec)' : ' (mud Thu and Sun, Azclear every second night)')+', lip balm. No oils or creams. '+(sel < PAUSE.essenceBack ? 'Kanebo essence comes back on trial from '+nice(PAUSE.essenceBack)+'.' : 'Kanebo essence is back on trial: skip it if new bumps appear.')+' Everything else resumes one at a time after the trip.</span></div>';
   } else if(calmOn(sel)){
     const c = calmRange();
     h += '<div class="note ctx">'+I.info+'<span><b>Calm-down days until '+nice(c.to)+'.</b> Gentle basics only while the shaving bumps settle: no mud wash, mask, eye patches or actives. Wash your hands twice after the urea cream. '+(sel === t ? '<button data-act="calmend" style="color:var(--acc);font-weight:700;text-decoration:underline">Skin\'s calm, end today</button>' : '')+'</span></div>';

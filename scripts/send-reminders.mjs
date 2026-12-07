@@ -26,9 +26,12 @@ if (kind === "am") {
   body = inPause ? "Cleanse, then sunscreen. About 2 minutes." : "Cleanse, Azclear, a little Torriden on your cheeks, then sunscreen.";
   if (onTrip) body += " UV is strong at altitude: reapply every 2 hours outside.";
 } else if (inPause) {
-  const parts = ["double cleanse with Round Lab"];
+  const dow = new Date(today + "T00:00:00Z").getUTCDay();
+  const early = today <= "2026-12-20";
+  const parts = ["Round Lab wash"];
+  if (early || dow === 4 || dow === 0) parts.push("mud wash on beard area and T-zone");
   if (today >= PAUSE.essenceBack) parts.push("Kanebo essence (optional)");
-  if (days("2026-12-06", today) % 2 === 0) parts.push("Azclear on the beard area");
+  if (early || days("2026-12-06", today) % 2 === 0) parts.push("Azclear on the beard area");
   parts.push("lip balm");
   if (days("2026-12-02", today) % 3 === 0) parts.push("urea mix on elbows");
   parts.push("urea on heels, then wash your hands twice");
