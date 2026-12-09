@@ -15,7 +15,7 @@ const b = new Date(Date.now() + 10 * 3600e3);
 const today = b.toISOString().slice(0, 10);
 const kind = process.env.KIND || (b.getUTCHours() < 12 ? "am" : "pm");
 const days = (a, c) => Math.round((Date.parse(c) - Date.parse(a)) / 864e5);
-const PAUSE = { from: "2026-12-06", to: "2027-01-17", essenceBack: "2026-12-21", trip: ["2027-01-03", "2027-01-14"] };
+const PAUSE = { from: "2026-12-06", to: "2027-01-17", essenceBack: "2026-12-10", trip: ["2027-01-03", "2027-01-14"] };
 const inPause = today >= PAUSE.from && today <= PAUSE.to;
 const onTrip = today >= PAUSE.trip[0] && today <= PAUSE.trip[1];
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -27,11 +27,11 @@ if (kind === "am") {
   if (onTrip) body += " UV is strong at altitude: reapply every 2 hours outside.";
 } else if (inPause) {
   const dow = new Date(today + "T00:00:00Z").getUTCDay();
-  const early = today <= "2026-12-20";
+  const early = today <= "2026-12-09";
   const parts = ["Round Lab wash"];
   if (early || dow === 4 || dow === 0) parts.push("mud wash on beard area and T-zone");
-  if (today >= PAUSE.essenceBack) parts.push("Kanebo essence (optional)");
-  if (early || days("2026-12-06", today) % 2 === 0) parts.push("Azclear on the beard area");
+  if (today >= PAUSE.essenceBack) parts.push("Kanebo essence");
+  if (early || days("2026-12-10", today) % 2 === 0) parts.push("Azclear on the beard area");
   parts.push("lip balm");
   if (days("2026-12-02", today) % 3 === 0) parts.push("urea mix on elbows");
   parts.push("urea on heels, then wash your hands twice");
